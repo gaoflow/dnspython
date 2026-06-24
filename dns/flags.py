@@ -90,20 +90,44 @@ def edns_from_text(text: str) -> int:
     """Convert a space-separated list of EDNS flag text values into a EDNS
     flags value.
 
+    Unknown flags may be specified as ``BITn`` where *n* is the bit number
+    (0 = least significant bit, 15 = most significant bit).
+
     :rtype: int
     """
 
-    return _from_text(text, EDNSFlag)
+    flags = 0
+    for token in text.split():
+        upper = token.upper()
+        if upper.startswith("BIT") and upper[3:].isdigit():
+            flags |= 1 << int(upper[3:])
+        else:
+            flags |= EDNSFlag[upper]
+    return flags
 
 
 def edns_to_text(flags: int) -> str:
     """Convert an EDNS flags value into a space-separated list of EDNS flag
     text values.
 
+    Known flags are rendered by name.  Unknown flags are rendered as
+    ``BITn`` where *n* is the bit number (0 = least significant bit,
+    15 = most significant bit).
+
     :rtype: str
     """
 
-    return _to_text(flags, EDNSFlag)
+    text_flags = []
+    known_mask = 0
+    for k, v in EDNSFlag.__members__.items():
+        if flags & v != 0:
+            text_flags.append(k)
+        known_mask |= int(v)
+    unknown = flags & ~known_mask & 0xFFFF
+    for bit in range(16):
+        if unknown & (1 << bit):
+            text_flags.append(f"BIT{bit}")
+    return " ".join(text_flags)
 
 
 ### BEGIN generated Flag constants

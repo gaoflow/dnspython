@@ -77,6 +77,35 @@ class FlagsTestCase(unittest.TestCase):
         with self.assertRaises(dns.rcode.UnknownRcode):
             dns.rcode.Rcode.make("BOGUS")
 
+    def test_edns_to_text_known_flags(self):
+        # Known flags are rendered by name.
+        self.assertEqual(dns.flags.edns_to_text(dns.flags.DO), "DO")
+        self.assertEqual(dns.flags.edns_to_text(dns.flags.CO), "CO")
+        self.assertEqual(dns.flags.edns_to_text(dns.flags.DO | dns.flags.CO), "DO CO")
+
+    def test_edns_to_text_unknown_flag(self):
+        # Unknown flags are rendered as BITn (bit number from LSB).
+        self.assertEqual(dns.flags.edns_to_text(0x2000), "BIT13")
+        self.assertEqual(dns.flags.edns_to_text(0x0001), "BIT0")
+
+    def test_edns_to_text_mixed_known_and_unknown(self):
+        # Known and unknown flags are both rendered.
+        self.assertEqual(dns.flags.edns_to_text(dns.flags.DO | 0x2000), "DO BIT13")
+
+    def test_edns_to_text_roundtrip_unknown(self):
+        # Unknown flags survive a text round-trip.
+        for value in (0x2000, 0x0001, int(dns.flags.DO) | 0x2000):
+            text = dns.flags.edns_to_text(value)
+            self.assertEqual(dns.flags.edns_from_text(text), value)
+
+    def test_edns_from_text_bitn(self):
+        # BITn tokens are parsed back to the correct integer value.
+        self.assertEqual(dns.flags.edns_from_text("BIT13"), 0x2000)
+        self.assertEqual(dns.flags.edns_from_text("BIT0"), 0x0001)
+        self.assertEqual(
+            dns.flags.edns_from_text("DO BIT13"), int(dns.flags.DO) | 0x2000
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
